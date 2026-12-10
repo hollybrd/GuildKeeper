@@ -1801,7 +1801,13 @@ async def credit_action(message, kind, xp, fingerprint):
 @bot.event
 # Classify real member posts as qualifying training/gym/hobby objectives and apply checks.
 async def on_message(message: discord.Message):
-    if not message.guild or message.guild.id != GUILD_ID or message.author.bot or not isinstance(message.author,discord.Member):
+    if not message.guild or message.guild.id != GUILD_ID:
+        return
+    if (message.channel.id == QUESTS_CHANNEL_ID and bot.user
+            and is_weekly_pin_notice(message, bot.user.id)):
+        await delete_weekly_board_message(message)
+        return
+    if message.author.bot or not isinstance(message.author, discord.Member):
         return
     if not message.content:
         return
@@ -3651,8 +3657,21 @@ def weekly_board_date(message, author_id):
         return None
 
 
+def is_weekly_pin_notice(message, author_id):
+    return message.type == discord.MessageType.pins_add and message.author.id == author_id
+
+
+async def delete_weekly_board_message(message):
+    try:
+        await message.delete()
+    except discord.NotFound:
+        pass
+    except discord.HTTPException:
+        log.warning('Unable to delete weekly quest board message %s', message.id)
+
+
 async def cleanup_old_weekly_boards(channel, current, author_id, wk):
-    """Delete superseded boards only, never member posts or other bot panels."""
+    """Delete superseded boards and GuildKeeper pin notices in the weekly channel."""
     cutoff = datetime.strptime(wk, '%Y-%m-%d').date()
     candidates = {}
     try:
@@ -3668,15 +3687,12 @@ async def cleanup_old_weekly_boards(channel, current, author_id, wk):
     for message in candidates.values():
         if message.id == current.id:
             continue
-        date = weekly_board_date(message, author_id)
-        if date is None or date > cutoff:
+        if is_weekly_pin_notice(message, author_id):
+            await delete_weekly_board_message(message)
             continue
-        try:
-            await message.delete()
-        except discord.NotFound:
-            pass
-        except discord.HTTPException:
-            log.warning('Unable to delete superseded weekly board %s', message.id)
+        date = weekly_board_date(message, author_id)
+        if date is not None and date <= cutoff:
+            await delete_weekly_board_message(message)
 
 
 async def post_weekly_board(force=False):
