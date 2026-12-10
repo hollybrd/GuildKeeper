@@ -191,11 +191,11 @@ class PermanentPanelHealthTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(bot.is_current_weekly_board(message, 999, week))
         self.assertFalse(bot.is_current_weekly_board(message, 123, '2026-11-23'))
 
-    async def test_weekly_cleanup_only_removes_superseded_bot_boards(self):
+    async def test_weekly_cleanup_removes_superseded_boards_and_own_pin_notices(self):
         def board(mid, author, footer):
             return SimpleNamespace(id=mid, author=SimpleNamespace(id=author),
                 embeds=[SimpleNamespace(footer=SimpleNamespace(text=footer))],
-                delete=AsyncMock())
+                type=discord.MessageType.default, delete=AsyncMock())
         current = board(1, 123, 'Guildkeeper Weekly Side Quest • 2026-11-23')
         old = board(2, 123, 'Guildkeeper Weekly Trial • 2026-11-16')
         duplicate = board(3, 123, 'Guildkeeper Weekly Side Quest • 2026-11-23')
@@ -203,14 +203,42 @@ class PermanentPanelHealthTests(unittest.IsolatedAsyncioTestCase):
         unrelated = board(5, 123, 'GYMGUILD leaderboard • 2026-11-16')
         future = board(6, 123, 'Guildkeeper Weekly Side Quest • 2026-11-30')
         undated = board(7, 123, 'Guildkeeper Weekly Side Quest')
+        own_notice = board(8, 123, '')
+        own_notice.type = discord.MessageType.pins_add
+        other_notice = board(9, 456, '')
+        other_notice.type = discord.MessageType.pins_add
+
         async def history(**kwargs):
-            for message in [current, old, duplicate, member, unrelated, future, undated]:
+            for message in (current, old, duplicate, member, unrelated, future, undated,
+                            own_notice, other_notice):
                 yield message
         channel = SimpleNamespace(pins=AsyncMock(return_value=[old,current]),history=history)
         await bot.cleanup_old_weekly_boards(channel,current,123,'2026-11-23')
         old.delete.assert_awaited_once()
         duplicate.delete.assert_awaited_once()
-        for message in (current,member,unrelated,future,undated):
+        own_notice.delete.assert_awaited_once()
+        for message in (current, member, unrelated, future, undated, other_notice):
+            message.delete.assert_not_awaited()
+
+    async def test_weekly_pin_notice_is_removed_only_for_this_bot_in_weekly_channel(self):
+        message = SimpleNamespace(
+            guild=SimpleNamespace(id=1), channel=SimpleNamespace(id=2),
+            author=SimpleNamespace(id=123, bot=True),
+            type=discord.MessageType.pins_add, delete=AsyncMock())
+        with patch.multiple(bot, GUILD_ID=1, QUESTS_CHANNEL_ID=2,
+                            bot=SimpleNamespace(user=SimpleNamespace(id=123))):
+            await bot.on_message(message)
+            message.delete.assert_awaited_once()
+            message.delete.reset_mock()
+
+            message.channel.id = 3
+            await bot.on_message(message)
+            message.channel.id = 2
+            message.author.id = 456
+            await bot.on_message(message)
+            message.author.id = 123
+            message.guild.id = 99
+            await bot.on_message(message)
             message.delete.assert_not_awaited()
 
     async def test_weekly_repair_uses_shared_post_guard(self):
