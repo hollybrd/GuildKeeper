@@ -189,7 +189,9 @@ async def _issue_or_deliver(api,interaction,ticket_id,retry):
     try:
         await channel.send(
             f"🎟️ **GYMGUILD {ticket['rank']} Reward  -  {api.REWARD_RANKS[ticket['rank']]}% off**\n"
-            f"Your single-use Shopify code: **\`{code}\`**\n"
+            "Your single-use Shopify code:\n"
+            f"```\n{code}\n```\n"
+            "Copy this code for checkout. Your code will not be emailed.\n"
             "Use it at https://gymguild.co.uk during checkout. "
             "**Valid for 7 days after creation**, one order only.\n"
             f"**Expires:** <t:{expiry_stamp}:F> (<t:{expiry_stamp}:R>)\n"

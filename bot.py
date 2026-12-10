@@ -3243,6 +3243,7 @@ async def create_reward_ticket(interaction: discord.Interaction, rank: str):
         f'✦ **{rank} reward  -  {REWARD_RANKS[rank]}% off**\n'
         f'Requested by {interaction.user.mention}.\n\n'
         'An admin will generate a one-use Shopify discount code and share it privately here. '
+        'Your code will not be emailed. '
         'A moderator can mark the reward fulfilled using the panel below. '
         'Tickets close automatically after 7 days.',
         allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
