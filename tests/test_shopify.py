@@ -220,7 +220,10 @@ class ShopifyTests(unittest.IsolatedAsyncioTestCase):
         send.assert_awaited_once()
         from datetime import timedelta
         expiry = int((create.call_args.args[3] + timedelta(days=7)).timestamp())
-        self.assertIn("Valid for 7 days after creation", send.call_args.args[0])
+        message = send.call_args.args[0]
+        self.assertIn(f"```\n{create.call_args.args[2]}\n```", message)
+        self.assertIn("Your code will not be emailed.", message)
+        self.assertIn("Valid for 7 days after creation", message)
         self.assertIn(f"<t:{expiry}:F>", send.call_args.args[0])
         self.assertIn(f"<t:{expiry}:R>", send.call_args.args[0])
         row=shopify_rewards.get_ticket_code(bot,ticket_id)
